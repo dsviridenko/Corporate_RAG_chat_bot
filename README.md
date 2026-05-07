@@ -249,7 +249,7 @@ docker compose up --build
 ├── rag-service/              Поиск + генерация ответа
 ├── ocr-service/              OCR PDF/изображений (markitdown + tesseract)
 ├── vector_sync_worker/       Фоновый индексатор документов в Chroma
-├── frontend/                 Веб-UI на nginx (статика + прокси /api/*)
+├── frontend/                 Веб-UI на nginx (статика + прокси /api/*) - только окно чата для iframe
 ├── parser/                   Отдельный парсер HTML/PHP-страниц портала
 ├── uploads/                  Папка с документами (создаётся DevOps; путь в UPLOAD_DIR)
 ├── docker-compose.dev.yaml   Сборка образов на машине с интернетом
@@ -257,15 +257,3 @@ docker compose up --build
 ├── .env.example              Шаблон конфигурации с комментариями
 └── README.md
 ```
-
----
-
-## Диагностика
-
-| Проблема | Что проверить |
-|---|---|
-| `connection refused` на порту 8000/8001/etc. при prod-запуске | Это нормально — в prod все порты, кроме 7860, закрыты |
-| Парсер получает 413 Request Entity Too Large | Уменьшить `BATCH_SIZE` в `parser/.env` или увеличить `client_max_body_size` в `frontend/nginx.conf` |
-| Бот не находит документы | Проверить, что `vector-sync-worker` отработал: `docker logs <vector-sync-worker>` |
-| `embed-service` не запускается | Сборка не завершилась — проверьте, что во время `docker compose build` был интернет |
-| `INGEST_API_KEY` mismatch при отправке парсера | Значение в `parser/.env` (как `INGEST_TOKEN`) должно совпадать с `INGEST_API_KEY` в основном `.env` |
