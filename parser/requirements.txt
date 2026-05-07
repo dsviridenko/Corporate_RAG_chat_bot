@@ -1,0 +1,11 @@
+# HTTP-клиент для отправки страниц на backend
+requests==2.32.3
+
+# Парсинг HTML/PHP
+beautifulsoup4==4.12.3
+
+# Чтение config.yaml
+pyyaml==6.0.2
+
+# Загрузка переменных из .env
+python-dotenv==1.0.1

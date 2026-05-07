@@ -1,0 +1,74 @@
+# --- Секреты и настройки (Важно!) ---
+.env
+
+# --- Базы данных и файлы ---
+chroma_data/
+uploads/
+*.xlsx
+for_offline_deployment/
+
+# --- Модели (Тяжелые файлы не нужны в Git) ---
+models/
+*.gguf
+*.bin
+*.tar
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Виртуальное окружение ---
+venv/
+.venv/
+env/
+
+# --- IDE и операционная система ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Логи и временные файлы ---
+*.log
+tmp/
+# --- Секреты и настройки (Важно!) ---
+.env
+
+# --- Базы данных и файлы ---
+chroma_data/
+uploads/
+for_offline_deployment/
+parser/data/
+
+# --- Модели (Тяжелые файлы не нужны в Git) ---
+models/
+*.gguf
+*.bin
+*.tar
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Виртуальное окружение ---
+venv/
+.venv/
+env/
+
+# --- IDE и операционная система ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Логи и временные файлы ---
+*.log
+tmp/

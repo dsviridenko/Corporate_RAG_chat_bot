@@ -1,0 +1,14 @@
+# Web-фреймворк и сервер
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# Валидация и конфигурация
+pydantic==2.10.4
+pydantic-settings==2.7.0
+
+# HTTP-клиент (общая версия с rag-service и vector-sync-worker)
+httpx==0.27.0
+
+# Хранилища
+redis==5.2.1
+psycopg[binary,pool]==3.2.3

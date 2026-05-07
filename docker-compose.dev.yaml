@@ -1,0 +1,228 @@
+# ═══════════════════════════════════════════════════════════════════
+# RAG-чат-бот — конфигурация для СБОРКИ ОБРАЗОВ
+#
+# Этот файл используется на этапе сборки на машине с интернетом.
+# Все сервисы имеют секцию `build:` и тегируются для последующего экспорта.
+#
+# Что нужно перед сборкой:
+#   1. Скопируйте .env.example в .env и заполните обязательные поля
+#   2. Убедитесь, что есть доступ в интернет (модели скачиваются с HuggingFace)
+#
+# Сборка всех образов:
+#   docker compose -f docker-compose.dev.yaml build
+#
+# Экспорт образов в tar-архивы для переноса в изолированный контур:
+#   docker save -o rag-bot-images.tar \
+#     rag-bot/embed-service:latest \
+#     rag-bot/rerank-service:latest \
+#     rag-bot/rag-service:latest \
+#     rag-bot/backend:latest \
+#     rag-bot/frontend:latest \
+#     rag-bot/ocr-service:latest \
+#     rag-bot/vector-sync-worker:latest \
+#     chromadb/chroma:latest \
+#     redis:7-alpine \
+#     postgres:15-alpine
+#
+# В целевом контуре:
+#   docker load -i rag-bot-images.tar
+#   docker compose -f docker-compose.prod.yaml up -d
+# ═══════════════════════════════════════════════════════════════════
+
+version: "3.9"
+
+services:
+
+  # Сервис эмбеддингов: модель FRIDA автоматически скачивается с HuggingFace при сборке.
+  embed-service:
+    build: ./embed-service
+    image: rag-bot/embed-service:latest
+    container_name: embed_service
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      OLLAMA_MODEL_NAME: ${OLLAMA_MODEL_NAME}
+      KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE}
+    ports:
+      - "11434:11434"
+
+  # Векторная база данных. Образ берётся из публичного реестра.
+  chroma:
+    image: chromadb/chroma:1.5.3
+    container_name: chroma
+    restart: unless-stopped
+    volumes:
+      - chroma_data_dev:/data
+    environment:
+      - IS_PERSISTENT=TRUE
+      - CHROMA_HOST=0.0.0.0
+      - CHROMA_PORT=8001
+      - ANONYMIZED_TELEMETRY=FALSE
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/v1/heartbeat"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  # Сервис переранжирования: cross-encoder скачивается с HuggingFace при сборке.
+  rerank-service:
+    build: ./rerank-service
+    image: rag-bot/rerank-service:latest
+    container_name: rerank_service
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: ${MODEL_PATH}
+      TORCH_NUM_THREADS: ${TORCH_NUM_THREADS}
+      BATCH_SIZE_RERANK: ${BATCH_SIZE_RERANK}
+    ports:
+      - "8003:8003"
+
+  # Сервис RAG: оркестрирует поиск и генерацию ответа.
+  rag-service:
+    build: ./rag-service
+    image: rag-bot/rag-service:latest
+    container_name: rag_service
+    restart: unless-stopped
+    depends_on:
+      - chroma
+      - embed-service
+      - rerank-service
+    environment:
+      CHROMA_HOST: ${CHROMA_HOST}
+      CHROMA_PORT: ${CHROMA_PORT}
+      EMBED_URL: ${EMBED_URL:-http://embed-service:11434/api/embeddings}
+      LLM_URL: ${LLM_URL}
+      EMBED_MODEL_NAME: ${OLLAMA_MODEL_NAME}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-my_new_chat}
+      RERANK_URL: ${RERANK_URL}
+      REQUEST_TIMEOUT: ${RAG_TIMEOUT}
+      API_KEY: ${API_KEY}
+      FETCH_MULTIPLIER: ${FETCH_MULTIPLIER}
+      N_RESULTS: ${N_RESULTS}
+    ports:
+      - "7002:7002"
+
+  # API-шлюз.
+  backend:
+    build: ./backend
+    image: rag-bot/backend:latest
+    container_name: rag_backend
+    restart: unless-stopped
+    depends_on:
+      rag-service:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      RAG_URL: ${RAG_URL:-http://rag-service:7002}
+      POSTGRES_DSN: ${POSTGRES_DSN}
+      REDIS_URL: ${REDIS_URL}
+      REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-180}
+      MAX_HISTORY_MESSAGES: ${MAX_HISTORY_MESSAGES:-10}
+      INGEST_API_KEY: ${INGEST_API_KEY:-dev-key}
+      WORKER_WEBHOOK_URL: ${WORKER_WEBHOOK_URL:-http://vector-sync-worker:8083/wake-up}
+    ports:
+      - "8000:8000"
+
+  # Веб-интерфейс.
+  frontend:
+    build: ./frontend
+    image: rag-bot/frontend:latest
+    container_name: rag_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    volumes:
+      # Та же папка, что и у vector-sync-worker — nginx раздаёт processed/<file>
+      # через location /uploads/. Read-only — фронт ничего не пишет.
+      - ${UPLOAD_DIR:-./uploads}:/usr/share/nginx/html/uploads:ro
+    ports:
+      - "7860:80"
+
+  # Кэш сессий.
+  redis:
+    image: redis:7-alpine
+    container_name: memory_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+
+  # Постоянное хранилище.
+  postgres:
+    image: postgres:15-alpine
+    container_name: memory_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # OCR-сервис.
+  ocr-service:
+    build: ./ocr-service
+    image: rag-bot/ocr-service:latest
+    container_name: ocr_service
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - PYTHONUNBUFFERED=1
+
+  # Фоновый воркер индексации.
+  vector-sync-worker:
+    build:
+      context: ./vector_sync_worker
+    image: rag-bot/vector-sync-worker:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+      embed-service:
+        condition: service_started
+      ocr-service:
+        condition: service_started
+    volumes:
+      - ${UPLOAD_DIR:-./uploads}:/app/uploads
+    ports:
+      - "8083:8083"
+    environment:
+      POSTGRES_DSN: ${POSTGRES_DSN}
+      CHROMA_HOST: ${CHROMA_HOST}
+      OCR_SERVICE_URL: ${OCR_URL:-http://ocr-service:8080}
+      EMBED_SERVICE_URL: http://embed-service:11434
+      EMBED_MODEL_NAME: ${OLLAMA_MODEL_NAME:-frida}
+      BATCH_SIZE: ${BATCH_SIZE:-64}
+      CHUNK_SIZE: ${CHUNK_SIZE:-512}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-64}
+      BASE_SITE_URL: ${BASE_SITE_URL}
+
+
+volumes:
+  ollama_data:
+  redis_data:
+  postgres_data:
+  chroma_data_dev:
+
+networks:
+  default:
+    name: rag_network

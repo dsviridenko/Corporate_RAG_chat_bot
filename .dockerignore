@@ -1,0 +1,10 @@
+models/
+chroma_data/
+uploads/
+files/
+**/__pycache__
+*.pyc
+.git
+.venv
+.idea
+.vscode

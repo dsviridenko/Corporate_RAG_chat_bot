@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Чат-бот</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div class="layout">
+  <main class="main">
+    <!-- Чат-зона -->
+    <div class="chat-area" id="chatArea"></div>
+
+    <!-- Область ввода -->
+    <div class="input-wrap" id="inputWrap">
+
+      <div class="input-box" id="inputBox">
+        <button class="clear-session-btn" id="clearSessionBtn" onclick="createNewChat()" title="Начать новый диалог">
+          Очистить сессию
+        </button>
+        <div class="input-divider"></div>
+
+        <textarea
+          class="input-textarea"
+          id="inputField"
+          placeholder="Чем я могу помочь вам сегодня?"
+          rows="1"
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        
+        <button class="send-btn" id="sendBtn" onclick="handleSendOrStop()" title="Отправить">
+          <svg id="sendIcon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="9" y1="14" x2="9" y2="4"/>
+            <polyline points="5,8 9,4 13,8"/>
+          </svg>
+        </button>
+      </div>
+      <p class="input-hint">Сообщения, созданные ИИ, могут быть неточными</p>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/chat.js"></script>
+
+</body>
+</html>
