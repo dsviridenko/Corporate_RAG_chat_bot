@@ -130,6 +130,30 @@ docker save -o rag-bot-images.tar \
 2. `docker-compose.prod.yaml` (конфигурация запуска без `build:`)
 3. `.env` (с заполненными значениями для prod — **обязательно сменить `INGEST_API_KEY`** - ключ, который нужен, чтобы парсер переслал информацию на бэкенд)
 4. Папку для документов (путь указывается в `UPLOAD_DIR` в `.env`) — DevOps создаёт её самостоятельно
+5. Вставить окно с чатом в код портала через iframe(сам код портала не выложен из соображений безопасности)
+```text
+<div class="main-content__full__edit-page" style="flex-direction: column; padding: 0 !important; background: transparent !important; border: none !important; box-shadow: none !important;">
+			<!-- .....Редактируемый контент.... --> <br>
+			
+			<!-- Контейнер для айфрейма -->
+			<div style="width: 100%; display: flex; flex-direction: column; flex-grow: 1; padding: 0; margin: 0;">
+				<iframe 
+					src="http://<адрес_сервера>:7860/" 
+					width="100%" 
+					style="
+						border: 1px solid #e2e8f0;             /* Аккуратная светло-серая рамка */
+						border-radius: 16px;                   /* Скругления углов */
+						background: #ffffff;                   /* Чистый белый фон */
+						box-shadow: 0 10px 40px -10px rgba(22, 33, 54, 0.05); /* Мягкая премиальная тень */
+						display: block;
+						height: calc(100vh - 200px);
+					"
+					allow="clipboard-write"
+					title="Чат-бот">
+				</iframe>
+			</div> 
+		</div>
+```
 
 ### Этап 3. Запуск (изолированный хост)
 
